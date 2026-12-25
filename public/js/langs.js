@@ -20,6 +20,9 @@ export const LANGS = {
       again: 'మళ్ళీ వినండి', fail: 'పంపలేకపోయాం. మళ్ళీ చెప్పండి.',
       mic: 'మైక్ వాడటానికి అనుమతి ఇవ్వండి.',
     },
+    // The first thing she hears when her phone rings. It says at once that this is
+    // a machine, who sent it, and that her answer is recorded.
+    ring: (young, message) => `నమస్కారం. ఇది ${young} తరఫున వచ్చిన ఆటోమేటిక్ కాల్. నేను కంప్యూటర్ గొంతుని. మీ జవాబు రికార్డ్ అయి వాళ్ళకి చేరుతుంది. వాళ్ళు చెప్పిన మాట: ${message} మీరు ఏం చెప్పమంటారు?`,
   },
   hi: {
     name: 'Hindi', own: 'हिन्दी', code: 'hi-IN', script: 'Devanagari', call: 'Nani',
@@ -40,5 +43,6 @@ export const LANGS = {
       again: 'फिर से सुनें', fail: 'नहीं भेज पाए। फिर से बोलिए।',
       mic: 'माइक इस्तेमाल करने की अनुमति दें।',
     },
+    ring: (young, message) => `नमस्ते। यह ${young} की ओर से एक ऑटोमैटिक कॉल है। मैं कंप्यूटर की आवाज़ हूँ। आपका जवाब रिकॉर्ड होकर उन तक पहुँचेगा। उनका संदेश है: ${message} आप क्या जवाब देना चाहेंगे?`,
   },
 };

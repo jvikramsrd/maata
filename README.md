@@ -24,6 +24,12 @@ Translation apps let a grandchild and a grandparent talk, and guarantee they wil
 
 When the call ends, Maata shows which words it stopped translating, and gives you a weekly calendar reminder to call again.
 
+## Ringing an ordinary phone
+
+She may have no smartphone. Maata can ring her normal phone through Sarvam Voice Agents: an automated voice says who it is calling for, gives your message in her language and asks for an answer. Her answer comes back into the call page, with the words you are learning left in. It carries messages and does not translate a live conversation.
+
+This is off unless the server's owner sets it up, and it only rings numbers the owner listed, with a PIN. Setup and the agent's full instructions are in [docs/voice-agent.md](docs/voice-agent.md). It is tested against a stand-in for the Voice Agents API, and has not yet made a real call.
+
 ## Where each Sarvam model is used
 
 | Model | Job | Code |
@@ -98,11 +104,13 @@ Two things we measured and dropped: giving Saaras her words as `keyterms` made i
 - Recordings pass through the server to Sarvam. The server never writes them to disk; one waiting for the other phone is held in memory for up to a day.
 - She is told, in her language, that her voice is recorded before the button appears.
 - Anyone with a call link can use it, so send it only to her.
+- Phone calls are handled by Sarvam Voice Agents, which keeps its own transcript and recording. The call says at the start that it is automated and recorded. Her number stays on the server and is never sent to a browser.
 
 ## Limits
 
 - Turns are up to 28 seconds. It takes turns and does not talk over people.
 - Prism misses some wrong translations. In testing, a misheard "big rain" became "are you grown up?" and passed.
+- Hindi verbs show the speaker's gender, and Mayura has to guess yours. In testing it chose the feminine form.
 - Verbs are always translated, because they do not drop into English sentences cleanly.
 - The starting probabilities and half-lives are sensible guesses, not fitted to real learners.
 - Telugu and Hindi for now. A language is one entry in `public/js/langs.js`, read by a native speaker.

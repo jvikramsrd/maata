@@ -27,7 +27,7 @@ h1, h2, h3, p, ul, ol, dl, dd, figure, fieldset { margin: 0; padding: 0; border:
 ul, ol { list-style: none; }
 h1, h2, h3 { font-weight: 400; font-family: var(--read); line-height: 1.12; text-wrap: balance; }
 a { color: inherit; text-underline-offset: .18em; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
 [hidden] { display: none !important; }
@@ -84,7 +84,7 @@ section h2 { font-size: clamp(1.9rem, 4vw, 2.7rem); margin-bottom: 1.5rem; }
 .start { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 2rem 4rem; }
 .start form { display: grid; gap: 1.4rem; }
 .field label, legend { font-weight: 600; display: block; margin-bottom: .35rem; padding: 0; }
-.field input, .field select { width: 100%; min-height: 3.1rem; padding: .4rem .8rem; border: 2px solid var(--blue); border-radius: 4px; background: #fff; }
+.field input, .field select, .field textarea { width: 100%; min-height: 3.1rem; padding: .4rem .8rem; border: 2px solid var(--blue); border-radius: 4px; background: #fff; }
 .pick { display: grid; gap: .5rem; }
 .pick label { display: grid; grid-template-columns: auto 1fr; gap: .1rem .7rem; align-items: baseline; font-weight: 400; margin: 0; padding: .65rem .8rem; background: #fff; border-radius: 4px; box-shadow: inset 0 0 0 1px #aab3bd; cursor: pointer; }
 .pick label:has(:checked) { box-shadow: inset 0 0 0 3px var(--blue); }
@@ -137,6 +137,9 @@ dialog h2 { font-size: 2.6rem; line-height: 1.35; }
 dialog .means { font-size: 1.3rem; margin-bottom: 1rem; }
 dialog .stack { display: grid; gap: .7rem; }
 dialog .note { font-size: 1rem; }
+#ring h2 { font-size: 1.8rem; }
+#ring .bad:empty { display: none; }
+#ringHer { margin-right: 1.2rem; }
 
 /* Wordbook */
 .words { display: grid; }

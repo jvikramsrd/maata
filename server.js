@@ -4,6 +4,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createSarvam, SarvamError } from './lib/sarvam.js';
 import { createRooms } from './lib/rooms.js';
+import { createPhone, PhoneError } from './lib/phone.js';
 import { gloss, judge, toElder } from './lib/talk.js';
 import { LANGS } from './public/js/langs.js';
 
@@ -19,8 +20,9 @@ class BadRequest extends Error {}
 const need = (ok, message) => { if (!ok) throw new BadRequest(message); };
 const text = (v, max) => { need(typeof v === 'string' && v.trim() && v.length <= max, 'Missing or too long text'); return v.trim(); };
 
-export function createApp({ key, base, daily = 1500, perMinute = 60, env = {}, backoff } = {}) {
+export function createApp({ key, base, daily = 1500, perMinute = 60, env = {}, backoff, phone: phoneOptions } = {}) {
   const rooms = createRooms();
+  const phone = createPhone({ env, base: env.VOICE_BASE_URL || undefined, ...phoneOptions });
   const day = { date: '', used: 0 };
   const hits = new Map();
   const spoken = new Map(); // repeated lines, such as the sample call, are paid for once
@@ -92,6 +94,22 @@ export function createApp({ key, base, daily = 1500, perMinute = 60, env = {}, b
     },
   };
 
+  // Ringing a real phone. The PIN is checked first, and nothing is translated for
+  // a call that would be refused anyway.
+  const line = {
+    async open(b, ip) { phone.unlock(b.pin, ip); return { names: phone.names() }; },
+    async ring(b, ip) {
+      phone.unlock(b.pin, ip);
+      const lang = langOf(b);
+      const young = text(b.young, 40);
+      const message = text(b.message, 300);
+      phone.allow(b.to);
+      const out = await toElder(sarvam, message, lang, String(b.elder ?? '').slice(0, 40));
+      return { id: await phone.ring({ name: b.to, language: lang.name, opening: lang.ring(young, out.text) }), text: out.text };
+    },
+    async result(b) { return phone.result(b.id); },
+  };
+
   function limited(ip) {
     const now = Date.now();
     const recent = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
@@ -123,7 +141,7 @@ export function createApp({ key, base, daily = 1500, perMinute = 60, env = {}, b
     res.setHeader('Referrer-Policy', 'no-referrer'); // call links are private
     res.setHeader('Content-Security-Policy', "default-src 'self'; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; frame-ancestors 'self' https://huggingface.co");
 
-    if (path === '/api/status') return json(res, 200, { live: Boolean(key) });
+    if (path === '/api/status') return json(res, 200, { live: Boolean(key), phone: Boolean(key) && phone.ready });
 
     const room = path.match(/^\/api\/rooms(?:\/([\w-]{8,20})(?:\/(events|send|collected))?)?$/);
     if (room) {
@@ -153,6 +171,13 @@ export function createApp({ key, base, daily = 1500, perMinute = 60, env = {}, b
       need(typeof b.audio === 'string' && b.audio, 'Missing audio');
       need(rooms.send(id, b.from, { audio: b.audio, text: typeof b.text === 'string' ? b.text.slice(0, 1000) : '' }), 'Bad sender');
       return json(res, 200, {});
+    }
+
+    const step = path.match(/^\/api\/phone\/(\w+)$/)?.[1];
+    if (step) {
+      if (!Object.hasOwn(line, step) || req.method !== 'POST') return json(res, 404, { error: 'Not found' });
+      if (limited(ipOf(req))) return json(res, 429, { error: 'Too many requests. Wait a minute.' });
+      return json(res, 200, await line[step](await body(req), ipOf(req)));
     }
 
     const name = path.match(/^\/api\/(\w+)$/)?.[1];
@@ -186,6 +211,7 @@ export function createApp({ key, base, daily = 1500, perMinute = 60, env = {}, b
     handle(req, res).catch((e) => {
       if (res.headersSent) return res.end();
       if (e instanceof BadRequest || e instanceof URIError) return json(res, 400, { error: e.message });
+      if (e instanceof PhoneError) return json(res, e.status, { error: e.message });
       if (e instanceof SarvamError) {
         console.error(`Sarvam ${e.status} at ${e.where}: ${e.message}`);
         if (e.where === 'budget') return json(res, 503, { error: 'Today’s shared demo budget is used up. The sample call still works.' });

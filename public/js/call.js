@@ -11,6 +11,8 @@ const q = new URLSearchParams(location.search);
 const sample = q.has('sample');
 const DAY = 86_400_000;
 let live = false;
+let phone = false; // this copy can ring a real phone
+let pin = ''; // kept for this visit only
 let me;
 let native = false;
 let busy = false;
@@ -38,7 +40,9 @@ function show(node) {
 
 // ---- Her turn
 
+// From a recording, from a phone call's transcript, or already worked out (the sample).
 async function hers({ wav, chunks, said, after }) {
+  const raw = !chunks;
   settle();
   const box = add(el('article', { class: 'turn hers now' }, el('p', { class: 'who' }, me.elder), el('p', { class: 'line' }, '…')));
   try {
@@ -48,6 +52,8 @@ async function hers({ wav, chunks, said, after }) {
       const h = await post('/api/hear', { lang: me.lang, audio: toBase64(wav) });
       if (!h.text) { box.remove(); status('No words came through. Ask them to say it again.', true); return; }
       said = h.text; timings = h.words;
+    }
+    if (raw) {
       box.querySelector('.line').textContent = said;
       status('Working out the words');
       ({ chunks, unsure } = await post('/api/gloss', { lang: me.lang, text: said, known: Object.keys(me.learner.words).slice(-60) }));
@@ -76,11 +82,11 @@ async function hers({ wav, chunks, said, after }) {
     // Not awaited: you can answer without waiting for it to finish.
     Promise.resolve(after).then(() => open === turn && say(turn));
   } catch (e) {
-    if (wav) {
-      box.replaceChildren(el('p', { class: 'who' }, me.elder), el('p', { class: 'bad' }, e.message),
+    if (raw) {
+      box.replaceChildren(...[el('p', { class: 'who' }, me.elder), said ? el('p', { class: 'orig', lang: me.lang }, said) : null, el('p', { class: 'bad' }, e.message),
         el('div', { class: 'tools' },
-          el('button', { class: 'link', type: 'button', onclick: () => play(wav) }, 'Play the recording'),
-          el('button', { class: 'link', type: 'button', onclick: () => { box.remove(); guard(() => hers({ wav })); } }, 'Translate it again')));
+          ...(wav ? [el('button', { class: 'link', type: 'button', onclick: () => play(wav) }, 'Play the recording')] : []),
+          el('button', { class: 'link', type: 'button', onclick: () => { box.remove(); guard(() => hers(wav ? { wav } : { said })); } }, 'Translate it again'))].filter(Boolean));
       status();
     } else throw e;
   }
@@ -182,13 +188,15 @@ function settle() {
 
 // ---- Your turn
 
-async function mine({ wav, text }) {
+// `sent` is a message that has already gone out by phone.
+async function mine({ wav, text, sent }) {
   const box = add(el('article', { class: 'turn mine' }, el('p', { class: 'said' }, text ?? '…')));
   const turn = open;
   open = null;
   let r = { said: text };
   try {
-    if (!sample) {
+    if (sent) r = sent;
+    else if (!sample) {
       status('Translating your reply');
       r = await post('/api/reply', {
         lang: me.lang, elder: me.elder,
@@ -220,7 +228,7 @@ async function mine({ wav, text }) {
 
   const judged = turn ? weigh(turn, said, spoke) : null;
   if (r.audio && me.mode === 'apart') await post(`/api/rooms/${me.room}/send`, { from: 'young', audio: r.audio, text: r.text });
-  status(me.mode === 'apart' && !sample ? `Sent to ${me.elder}` : '');
+  status(me.mode === 'apart' && !sample && !sent ? `Sent to ${me.elder}` : '');
   if (r.audio && me.mode === 'together') play(r.audio);
   await judged;
   await keep();
@@ -362,6 +370,95 @@ async function connect() {
   events.onerror = () => { $('#presence').textContent = 'Reconnecting'; };
 }
 
+// ---- Ringing her ordinary phone
+
+function ringing() {
+  const d = $('#ring');
+  const close = () => el('button', { class: 'link', type: 'button', onclick: () => d.close() }, 'Close');
+  const problem = el('p', { class: 'bad', role: 'alert' });
+  // Each form talks to the server itself, so a mistake is explained where it was made.
+  const form = (title, button, fields, send) => {
+    const go = el('button', { class: 'btn' }, button);
+    const f = el('form', { class: 'stack', onsubmit: async (e) => {
+      e.preventDefault();
+      if (go.disabled) return;
+      go.disabled = true; problem.textContent = '';
+      try { await send(new FormData(f)); } catch (err) {
+        if (err.status === 403 && pin) { pin = ''; askPin(); }
+        problem.textContent = err.message;
+      }
+      go.disabled = false;
+    } }, el('h2', { id: 'ringTitle' }, title), ...fields, problem, go, close());
+    problem.textContent = '';
+    d.replaceChildren(f);
+    f.querySelector('input, textarea')?.focus();
+  };
+  const field = (label, node) => el('div', { class: 'field' }, el('label', { for: node.id }, label), node);
+
+  function askPin() {
+    form(`Ring ${me.elder}`, 'Continue', [
+      el('p', {}, 'Calls ring a real phone and cost money, so they need this site owner’s PIN.'),
+      field('PIN', el('input', { id: 'pin', name: 'pin', type: 'password', inputmode: 'numeric', autocomplete: 'off', required: true })),
+    ], async (data) => {
+      const { names } = await post('/api/phone/open', { pin: data.get('pin') });
+      pin = data.get('pin');
+      askMessage(names);
+    });
+  }
+
+  function askMessage(names) {
+    const known = names.find((n) => n.toLowerCase() === me.elder.toLowerCase());
+    const who = known ? null : el('select', { id: 'to', name: 'to' }, ...names.map((n) => el('option', { value: n }, n)));
+    form(`Ring ${me.elder}`, 'Ring now', [
+      el('p', {}, `An automated voice says it is calling for ${me.young}, gives this message in ${lang().name} and asks for an answer. It is not a live conversation.`),
+      ...(who ? [field('Whose phone?', who)] : []),
+      field('Your message, in English', el('textarea', { id: 'message', name: 'message', rows: 3, maxlength: 300, required: true })),
+    ], async (data) => {
+      const text = data.get('message').trim();
+      if (!text) throw new Error('Write a message first.');
+      const r = await post('/api/phone/ring', {
+        pin, to: known ?? data.get('to'), lang: me.lang, elder: me.elder, young: me.young, message: E.restoreScript(me.learner, text),
+      });
+      me.ringing = r.id;
+      await keep();
+      d.close();
+      await guard(() => mine({ text, sent: { said: text, text: r.text } }));
+      follow();
+    });
+  }
+
+  askPin();
+  d.showModal();
+  $('#pin').focus();
+}
+
+// Waits for the call to finish. It carries on if the page is opened again.
+async function follow() {
+  const button = $('#ringHer');
+  const say = (t) => { button.textContent = t; };
+  button.dataset.going = '1';
+  say(`Calling ${me.elder}`);
+  let r = null;
+  while (!r) {
+    await new Promise((ok) => setTimeout(ok, 5000));
+    try {
+      const now = await post('/api/phone/result', { id: me.ringing });
+      if (now.state !== 'calling') r = now;
+    } catch (e) { if (e.status === 404) r = { state: 'lost' }; /* Otherwise try again. */ }
+  }
+  delete me.ringing;
+  await keep();
+  while (busy) await new Promise((ok) => setTimeout(ok, 300));
+  delete button.dataset.going;
+  say(`Ring ${me.elder}`);
+  if (r.state === 'answered' && r.said) return guard(() => hers({ said: r.said }));
+  status({
+    answered: `${me.elder} picked up, but no answer was heard.`,
+    missed: `${me.elder} did not pick up.`,
+    lost: 'What happened on that call never came back. Try ringing again later.',
+  }[r.state], true);
+}
+
 // ---- Sample call
 
 async function runSample() {
@@ -386,7 +483,7 @@ async function runSample() {
 
 // ---- Start
 
-live = await fetch('/api/status').then((r) => r.json()).then((s) => s.live).catch(() => false);
+({ live = false, phone = false } = await fetch('/api/status').then((r) => r.json()).catch(() => ({})));
 
 if (sample) {
   const learner = learnerAt(5);
@@ -409,6 +506,10 @@ if (me) {
   else {
     if (me.mode === 'together') $('#keys').append(talkButton(`${me.elder} speaks`, 'Done', 'hers', (wav) => hers({ wav })));
     $('#keys').append(talkButton('You speak', 'Done', '', (wav) => mine({ wav })));
+    if (phone) {
+      $('.desk .status').after(el('button', { class: 'link', id: 'ringHer', type: 'button', onclick: (e) => { if (!e.target.dataset.going) ringing(); } }, `Ring ${me.elder}`));
+      if (me.ringing) follow();
+    }
     $('#type').hidden = false;
     $('#end').hidden = false;
     $('#end').onclick = () => guard(wrapUp);
