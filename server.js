@@ -50,6 +50,21 @@ export function createApp({ key, base, daily = 1500, perMinute = 60, env = {}, b
     return wav;
   };
 
+  // What the grandchild said or typed, put into her language.
+  async function answer(b) {
+    const lang = langOf(b);
+    let said = b.text;
+    if (b.audio) {
+      // No keyterms on purpose. Given her words as hints, Saaras wrote "festival" as
+      // పండగ, and the engine would have believed you said it.
+      said = (await sarvam.hear(wavOf(b), { language: lang.code, mode: 'codemix' })).text;
+      if (!said) return { said: '' };
+    }
+    said = text(said, 1000);
+    const out = await toElder(sarvam, said, lang, String(b.elder ?? '').slice(0, 40));
+    return { said, text: out.text, rewritten: out.rewritten };
+  }
+
   // Each of these spends Sarvam credits.
   const api = {
     // Her voice: transcript in her own script, with the time of every word.
@@ -75,17 +90,8 @@ export function createApp({ key, base, daily = 1500, perMinute = 60, env = {}, b
     },
     // The grandchild's reply, spoken or typed, turned into her language and voice.
     async reply(b) {
-      const lang = langOf(b);
-      let said = b.text;
-      if (b.audio) {
-        // No keyterms on purpose. Given her words as hints, Saaras wrote "festival" as
-        // పండగ, and the engine would have believed you said it.
-        said = (await sarvam.hear(wavOf(b), { language: lang.code, mode: 'codemix' })).text;
-        if (!said) return { said: '' };
-      }
-      said = text(said, 1000);
-      const out = await toElder(sarvam, said, lang, String(b.elder ?? '').slice(0, 40));
-      return { said, text: out.text, rewritten: out.rewritten, audio: await sarvam.speak(out.text, voiceFor(b.lang)) };
+      const out = await answer(b);
+      return out.text ? { ...out, audio: await sarvam.speak(out.text, voiceFor(b.lang)) } : out;
     },
     async judge(b) {
       need(Array.isArray(b.words) && b.words.length > 0 && b.words.length <= 8, 'Bad words');
@@ -97,17 +103,28 @@ export function createApp({ key, base, daily = 1500, perMinute = 60, env = {}, b
   // Ringing a real phone. The PIN is checked first, and nothing is translated for
   // a call that would be refused anyway.
   const line = {
-    async open(b, ip) { phone.unlock(b.pin, ip); return { names: phone.names() }; },
+    async open(b, ip) { phone.unlock(b.pin, ip); return {}; },
     async ring(b, ip) {
       phone.unlock(b.pin, ip);
       const lang = langOf(b);
       const young = text(b.young, 40);
       const message = text(b.message, 300);
-      phone.allow(b.to);
+      phone.allow(b.number);
       const out = await toElder(sarvam, message, lang, String(b.elder ?? '').slice(0, 40));
-      return { id: await phone.ring({ name: b.to, language: lang.name, opening: lang.ring(young, out.text) }), text: out.text };
+      return { id: await phone.ring({ number: b.number, language: lang.name, opening: lang.phone.ring(young, out.text), lines: lang.phone }), text: out.text };
     },
-    async result(b) { return phone.result(b.id); },
+    // From the page, which knows the call's id.
+    async live(b, ip, gone) { return phone.live(b.id, b.after, gone); },
+    async say(b) {
+      phone.open(b.id);
+      const out = await answer(b);
+      if (out.text) phone.say(b.id, out.text);
+      return out;
+    },
+    async hangup(b) { return phone.hangup(b.id); },
+    // From the voice agent, which knows the call's key.
+    async turn(b, ip, gone) { return phone.heard(b.call, typeof b.said === 'string' ? b.said.trim().slice(0, 1000) : '', gone); },
+    async over(b) { return phone.over(b.call); },
   };
 
   function limited(ip) {
@@ -177,7 +194,9 @@ export function createApp({ key, base, daily = 1500, perMinute = 60, env = {}, b
     if (step) {
       if (!Object.hasOwn(line, step) || req.method !== 'POST') return json(res, 404, { error: 'Not found' });
       if (limited(ipOf(req))) return json(res, 429, { error: 'Too many requests. Wait a minute.' });
-      return json(res, 200, await line[step](await body(req), ipOf(req)));
+      const gone = new AbortController();
+      res.on('close', () => gone.abort());
+      return json(res, 200, await line[step](await body(req), ipOf(req), gone.signal));
     }
 
     const name = path.match(/^\/api\/(\w+)$/)?.[1];

@@ -6,7 +6,23 @@ const only = (o, keys) => Object.keys(o).filter((k) => !keys.includes(k));
 
 export function createVoiceMock() {
   const calls = [];
-  const state = { status: 'connected', ended: true, said: ['హలో, ఎవరు?', 'కన్నా, అన్నం తిన్నాను. పండక్కి ఊరికి రా.'], fail: 0, hang: false, reads: 0 };
+  const state = { status: 'connected', ended: true, said: ['హలో, ఎవరు?', 'కన్నా, అన్నం తిన్నాను. పండక్కి ఊరికి రా.'], fail: 0, hang: false, reads: 0, app: '', pause: 0, heard: [] };
+
+  // Plays the voice agent and her, against the app at `state.app`: she says each line,
+  // the agent hands it over, and whatever comes back is what she hears.
+  async function talk(key) {
+    const tell = (step, body) => fetch(`${state.app}/api/phone/${step}`, { method: 'POST', body: JSON.stringify({ call: key, ...body }) }).then((r) => r.json());
+    let said = [...state.said, '']; let next = 'listen';
+    while (next !== 'end' && said.length) {
+      await new Promise((ok) => setTimeout(ok, state.pause));
+      const r = await tell('turn', { said: next === 'wait' ? '' : said.shift() });
+      state.heard.push(r.say); next = r.next;
+      if (next === 'listen' && said.length === 1) break; // she has nothing more to say and hangs up
+    }
+    state.ended = true;
+    await tell('over', {});
+  }
+
   const server = http.createServer(async (req, res) => {
     const parts = []; for await (const p of req) parts.push(p);
     const send = (status, data) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
@@ -22,6 +38,7 @@ export function createVoiceMock() {
         || only(a.app_overrides, ['initial_bot_message', 'initial_state_name', 'initial_language_name']).length
         || !Number.isInteger(a.app_version) || !a.connection_config.connection_id || !a.connection_config.agent_phone_number
         || !['Telugu', 'Hindi'].includes(a.app_overrides.initial_language_name)) return send(422, { detail: 'shape' });
+      if (state.app) talk(a.agent_variables.call_key).catch((e) => console.error(e.message));
       return send(200, { attempt_id: `att-${calls.length}` });
     }
     if (url.pathname === '/api/analytics/v1/org/ws/agent/attempts') {
@@ -45,5 +62,5 @@ export function createVoiceMock() {
 
 export const VOICE_ENV = {
   VOICE_KEY: 'voice-key', VOICE_ORG: 'org', VOICE_WORKSPACE: 'ws', VOICE_AGENT: 'agent', VOICE_AGENT_VERSION: '3',
-  VOICE_CONNECTION: 'conn', VOICE_FROM: '+918000000000', CALL_PIN: '482913', CALL_NUMBERS: 'Ammamma=+91 98765-43210, Nani=+919876500000, Bad=12',
+  VOICE_CONNECTION: 'conn', VOICE_FROM: '+918000000000', CALL_PIN: '482913',
 };

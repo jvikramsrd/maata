@@ -198,8 +198,9 @@ async function mine({ wav, text, sent }) {
     if (sent) r = sent;
     else if (!sample) {
       status('Translating your reply');
-      r = await post('/api/reply', {
-        lang: me.lang, elder: me.elder,
+      // On a phone call the agent says it to her, so no sound comes back here.
+      r = await post(me.ringing ? '/api/phone/say' : '/api/reply', {
+        lang: me.lang, elder: me.elder, id: me.ringing?.id,
         ...(wav ? { audio: toBase64(wav) } : { text: E.restoreScript(me.learner, text) }),
       });
       if (!r.said) { box.remove(); open = turn; status('No words came through. Try again, a little closer to the mic.', true); return; }
@@ -228,7 +229,7 @@ async function mine({ wav, text, sent }) {
 
   const judged = turn ? weigh(turn, said, spoke) : null;
   if (r.audio && me.mode === 'apart') await post(`/api/rooms/${me.room}/send`, { from: 'young', audio: r.audio, text: r.text });
-  status(me.mode === 'apart' && !sample && !sent ? `Sent to ${me.elder}` : '');
+  status((me.ringing || (me.mode === 'apart' && !sample)) && !sent ? `Sent to ${me.elder}` : '');
   if (r.audio && me.mode === 'together') play(r.audio);
   await judged;
   await keep();
@@ -400,26 +401,26 @@ function ringing() {
       el('p', {}, 'Calls ring a real phone and cost money, so they need this site owner’s PIN.'),
       field('PIN', el('input', { id: 'pin', name: 'pin', type: 'password', inputmode: 'numeric', autocomplete: 'off', required: true })),
     ], async (data) => {
-      const { names } = await post('/api/phone/open', { pin: data.get('pin') });
+      await post('/api/phone/open', { pin: data.get('pin') });
       pin = data.get('pin');
-      askMessage(names);
+      askNumber();
     });
   }
 
-  function askMessage(names) {
-    const known = names.find((n) => n.toLowerCase() === me.elder.toLowerCase());
-    const who = known ? null : el('select', { id: 'to', name: 'to' }, ...names.map((n) => el('option', { value: n }, n)));
+  function askNumber() {
     form(`Ring ${me.elder}`, 'Ring now', [
-      el('p', {}, `An automated voice says it is calling for ${me.young}, gives this message in ${lang().name} and asks for an answer. It is not a live conversation.`),
-      ...(who ? [field('Whose phone?', who)] : []),
-      field('Your message, in English', el('textarea', { id: 'message', name: 'message', rows: 3, maxlength: 300, required: true })),
+      el('p', {}, `An automated voice tells ${me.elder} it is calling for you and says your first message in ${lang().name}. After that, what they say is translated here as they talk, and your replies are said to them.`),
+      field(`${me.elder}’s phone number`, el('input', { id: 'number', name: 'number', type: 'tel', autocomplete: 'off', placeholder: '98765 43210', maxlength: 20, value: me.number ?? '', required: true })),
+      field('Your first message, in English', el('textarea', { id: 'message', name: 'message', rows: 3, maxlength: 300, required: true })),
     ], async (data) => {
       const text = data.get('message').trim();
       if (!text) throw new Error('Write a message first.');
+      const number = data.get('number').trim();
       const r = await post('/api/phone/ring', {
-        pin, to: known ?? data.get('to'), lang: me.lang, elder: me.elder, young: me.young, message: E.restoreScript(me.learner, text),
+        pin, number, lang: me.lang, elder: me.elder, young: me.young, message: E.restoreScript(me.learner, text),
       });
-      me.ringing = r.id;
+      me.number = number;
+      me.ringing = { id: r.id, seen: 0 };
       await keep();
       d.close();
       await guard(() => mine({ text, sent: { said: text, text: r.text } }));
@@ -432,31 +433,53 @@ function ringing() {
   $('#pin').focus();
 }
 
-// Waits for the call to finish. It carries on if the page is opened again.
+// Shows what she says while the call goes on. It carries on if the page is opened again.
 async function follow() {
+  const call = me.ringing;
   const button = $('#ringHer');
-  const say = (t) => { button.textContent = t; };
-  button.dataset.going = '1';
-  say(`Calling ${me.elder}`);
+  const together = $('#keys .hers'); // she is on the phone, not beside you
+  const free = async () => { while (busy || document.querySelector('.desk .btn.on')) await new Promise((ok) => setTimeout(ok, 200)); };
+  button.textContent = 'Hang up the phone';
+  if (together) together.hidden = true;
+  $('#invite')?.remove();
+  const before = $('#presence').textContent;
+  $('#presence').textContent = `Ringing ${me.elder}`;
   let r = null;
   while (!r) {
-    await new Promise((ok) => setTimeout(ok, 5000));
     try {
-      const now = await post('/api/phone/result', { id: me.ringing });
-      if (now.state !== 'calling') r = now;
-    } catch (e) { if (e.status === 404) r = { state: 'lost' }; /* Otherwise try again. */ }
+      const now = await post('/api/phone/live', { id: call.id, after: call.seen });
+      if (now.state === 'talking') $('#presence').textContent = `${me.elder} is on the phone`;
+      for (const said of now.lines) {
+        await free();
+        await guard(() => hers({ said }));
+        call.seen += 1;
+        await keep();
+      }
+      if (!['calling', 'talking'].includes(now.state)) r = now;
+    } catch (e) {
+      if (e.status === 404) r = { state: 'lost' };
+      else await new Promise((ok) => setTimeout(ok, 3000));
+    }
   }
   delete me.ringing;
   await keep();
-  while (busy) await new Promise((ok) => setTimeout(ok, 300));
-  delete button.dataset.going;
-  say(`Ring ${me.elder}`);
-  if (r.state === 'answered' && r.said) return guard(() => hers({ said: r.said }));
+  await free();
+  button.disabled = false;
+  button.textContent = `Ring ${me.elder}`;
+  if (together) together.hidden = false;
+  $('#presence').textContent = before;
+  // Only when nothing arrived during the call: what Sarvam wrote down afterwards.
+  if (r.said) return guard(() => hers({ said: r.said }));
   status({
-    answered: `${me.elder} picked up, but no answer was heard.`,
+    answered: call.seen ? 'The phone call has ended.' : `${me.elder} picked up, but no words were heard.`,
     missed: `${me.elder} did not pick up.`,
-    lost: 'What happened on that call never came back. Try ringing again later.',
-  }[r.state], true);
+    lost: 'The phone call was lost. Try ringing again later.',
+  }[r.state], !(r.state === 'answered' && call.seen));
+}
+
+async function hangUp(button) {
+  button.textContent = 'Hanging up';
+  try { await post('/api/phone/hangup', { id: me.ringing.id }); } catch (e) { status(e.message, true); }
 }
 
 // ---- Sample call
@@ -507,7 +530,7 @@ if (me) {
     if (me.mode === 'together') $('#keys').append(talkButton(`${me.elder} speaks`, 'Done', 'hers', (wav) => hers({ wav })));
     $('#keys').append(talkButton('You speak', 'Done', '', (wav) => mine({ wav })));
     if (phone) {
-      $('.desk .status').after(el('button', { class: 'link', id: 'ringHer', type: 'button', onclick: (e) => { if (!e.target.dataset.going) ringing(); } }, `Ring ${me.elder}`));
+      $('.desk .status').after(el('button', { class: 'link', id: 'ringHer', type: 'button', onclick: (e) => (me.ringing ? hangUp(e.target) : ringing()) }, `Ring ${me.elder}`));
       if (me.ringing) follow();
     }
     $('#type').hidden = false;

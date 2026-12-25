@@ -26,9 +26,9 @@ When the call ends, Maata shows which words it stopped translating, and gives yo
 
 ## Ringing an ordinary phone
 
-She may have no smartphone. Maata can ring her normal phone through Sarvam Voice Agents: an automated voice says who it is calling for, gives your message in her language and asks for an answer. Her answer comes back into the call page, with the words you are learning left in. It carries messages and does not translate a live conversation.
+She may have no smartphone. Maata can ring her normal phone, mobile or landline, through Sarvam Voice Agents. You type her number and a first message. An automated voice says who it is calling for and gives the message in her language. From then on each thing she says is translated on your page as the call goes on, with the words you are learning left in, and whatever you say or type back is said to her in her language.
 
-This is off unless the server's owner sets it up, and it only rings numbers the owner listed, with a PIN. Setup and the agent's full instructions are in [docs/voice-agent.md](docs/voice-agent.md). It is tested against a stand-in for the Voice Agents API, and has not yet made a real call.
+It takes turns, like an interpreter: she hears "one moment" while you answer. This is off unless the server's owner sets it up, and every call needs the owner's PIN. Setup is in [docs/voice-agent.md](docs/voice-agent.md). It is tested against a stand-in for the Voice Agents API, and has not yet made a real call.
 
 ## Where each Sarvam model is used
 
@@ -104,7 +104,7 @@ Two things we measured and dropped: giving Saaras her words as `keyterms` made i
 - Recordings pass through the server to Sarvam. The server never writes them to disk; one waiting for the other phone is held in memory for up to a day.
 - She is told, in her language, that her voice is recorded before the button appears.
 - Anyone with a call link can use it, so send it only to her.
-- Phone calls are handled by Sarvam Voice Agents, which keeps its own transcript and recording. The call says at the start that it is automated and recorded. Her number stays on the server and is never sent to a browser.
+- Phone calls are handled by Sarvam Voice Agents, which keeps its own transcript and recording. The call says at the start that it is automated and recorded. The number you type is kept in your browser so you need not type it again. The server uses it to place the call and does not store or log it.
 
 ## Limits
 

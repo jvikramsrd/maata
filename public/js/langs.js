@@ -20,9 +20,13 @@ export const LANGS = {
       again: 'మళ్ళీ వినండి', fail: 'పంపలేకపోయాం. మళ్ళీ చెప్పండి.',
       mic: 'మైక్ వాడటానికి అనుమతి ఇవ్వండి.',
     },
-    // The first thing she hears when her phone rings. It says at once that this is
-    // a machine, who sent it, and that her answer is recorded.
-    ring: (young, message) => `నమస్కారం. ఇది ${young} తరఫున వచ్చిన ఆటోమేటిక్ కాల్. నేను కంప్యూటర్ గొంతుని. మీ జవాబు రికార్డ్ అయి వాళ్ళకి చేరుతుంది. వాళ్ళు చెప్పిన మాట: ${message} మీరు ఏం చెప్పమంటారు?`,
+    // What an ordinary phone says to her. The first line says at once that this is a
+    // machine, who is calling, and that her words are recorded and passed on.
+    phone: {
+      ring: (young, message) => `నమస్కారం. ఇది ${young} తరఫున వచ్చిన ఆటోమేటిక్ కాల్. నేను కంప్యూటర్ గొంతుని. మీ మాటలు రికార్డ్ అయి, అనువాదమై వెంటనే వాళ్ళకి చేరతాయి. వాళ్ళ జవాబు నేను మీకు చెప్తాను. వాళ్ళు చెప్పిన మాట: ${message}`,
+      wait: 'ఒక్క నిమిషం, జవాబు వస్తోంది.',
+      bye: 'ఈ కాల్ ఇక్కడితో ముగుస్తోంది. ఉంటాను, నమస్కారం.',
+    },
   },
   hi: {
     name: 'Hindi', own: 'हिन्दी', code: 'hi-IN', script: 'Devanagari', call: 'Nani',
@@ -43,6 +47,10 @@ export const LANGS = {
       again: 'फिर से सुनें', fail: 'नहीं भेज पाए। फिर से बोलिए।',
       mic: 'माइक इस्तेमाल करने की अनुमति दें।',
     },
-    ring: (young, message) => `नमस्ते। यह ${young} की ओर से एक ऑटोमैटिक कॉल है। मैं कंप्यूटर की आवाज़ हूँ। आपका जवाब रिकॉर्ड होकर उन तक पहुँचेगा। उनका संदेश है: ${message} आप क्या जवाब देना चाहेंगे?`,
+    phone: {
+      ring: (young, message) => `नमस्ते। यह ${young} की ओर से एक ऑटोमैटिक कॉल है। मैं कंप्यूटर की आवाज़ हूँ। आपकी बात रिकॉर्ड होगी और अनुवाद होकर तुरंत उन तक पहुँचेगी। उनका जवाब मैं आपको बताऊँगी। उनका संदेश है: ${message}`,
+      wait: 'एक मिनट, जवाब आ रहा है।',
+      bye: 'यह कॉल अब ख़त्म हो रही है। नमस्ते।',
+    },
   },
 };
