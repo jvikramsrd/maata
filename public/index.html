@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maata: a call translator that wants to be fired</title>
+<meta name="description" content="Talk to your grandparents in two languages. Maata translates between you, and stops translating each word once you know it.">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="sign">
+  <div class="wrap">
+    <nav class="top"><a class="brand" href="/">Maata <span lang="te">మాట</span></a><a href="/call?sample=1">Try a sample call</a></nav>
+    <div class="pitch"><h1>A call translator that wants to be fired</h1>
+    <p class="say">You speak English. Your grandmother speaks Telugu. Maata translates between you, and stops translating each word once you know it.</p></div>
+  </div>
+</header>
+<main>
+  <div class="wrap board">
+    <p class="said" lang="te" id="said"></p>
+    <p class="line" id="hero" aria-live="polite"></p>
+    <div class="board-foot">
+      <div class="dial">
+        <label for="week" id="weekname">After 1 weekly call</label>
+        <input type="range" id="week" min="1" max="12" value="1">
+        <div class="row"><button class="link" id="gap" type="button">Now stop calling for two months</button></div>
+      </div>
+      <div id="heroMeter"></div>
+    </div>
+    <p class="note">An example, not a real family. The fading is worked out by the same code that runs real calls.</p>
+  </div>
+
+  <section id="yours" hidden><div class="wrap"><h2>Your people</h2><div class="people" id="people"></div></div></section>
+
+  <section>
+    <div class="wrap how">
+      <div><h3>She just talks</h3><p>Her side is one big button in her own language, with no app and no login. She always hears full Telugu, in the respectful form.</p></div>
+      <div><h3>You lose your subtitles</h3><p>Her everyday words come through untranslated once you know them. Tap any word to get its meaning back, and to hear her say it.</p></div>
+      <div><h3>Stop calling and it comes back</h3><p>Words slip when you don’t use them. The only way to keep the translator quiet is to keep calling.</p></div>
+    </div>
+  </section>
+
+  <section class="steel" id="start">
+    <div class="wrap start">
+      <div><h2>Set up a call</h2><p>Your words and the clips of her voice stay in this browser. Recordings pass through the server to be translated and are not saved there.</p></div>
+      <form id="form">
+        <div class="field"><label for="lang">Which language do they speak?</label><select id="lang" name="lang"></select></div>
+        <div class="field"><label for="elder">What do you call them?</label><input id="elder" name="elder" required maxlength="40" autocomplete="off"></div>
+        <div class="field"><label for="young">What do they call you?</label><input id="young" name="young" required maxlength="40" autocomplete="off"></div>
+        <fieldset><legend>How much do you understand?</legend><div class="pick">
+          <label><input type="radio" name="level" value="none"> Almost nothing</label>
+          <label><input type="radio" name="level" value="some" checked> Common words</label>
+          <label><input type="radio" name="level" value="most"> Most of it, but I answer in English</label></div></fieldset>
+        <fieldset><legend>Where are they?</legend><div class="pick">
+          <label><input type="radio" name="mode" value="apart" checked> Somewhere else<small>You send them a link that opens their one button.</small></label>
+          <label><input type="radio" name="mode" value="together"> Next to me<small>You share this phone and take turns.</small></label></div></fieldset>
+        <button class="btn" type="submit">Set up the call</button>
+      </form>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap">Built with Saaras, Sarvam 105B, Sarvam Prism, Mayura and Bulbul from Sarvam AI.</div></footer>
+<script type="module" src="/js/home.js"></script>
+</body>
+</html>

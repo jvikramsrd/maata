@@ -1,0 +1,16 @@
+{
+  "name": "maata",
+  "version": "0.1.0",
+  "description": "A call translator that wants to be fired. It stops translating each word once you know it.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20.12" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js",
+    "smoke": "node --env-file=.env scripts/smoke.js",
+    "sample-audio": "node --env-file=.env scripts/sample-audio.js",
+    "eval": "node --env-file=.env scripts/eval-gloss.js"
+  }
+}

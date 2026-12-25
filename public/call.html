@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call | Maata</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="call">
+<header class="call-top"><div class="wrap">
+  <div><a class="brand" href="/">Maata <span lang="te">మాట</span></a><h1 id="who"></h1><p id="presence"></p><button class="link" id="end" type="button" hidden>End call</button></div>
+  <div id="meter"></div>
+</div></header>
+<main class="wrap talk" id="talk"></main>
+<div class="desk"><div class="wrap">
+  <div class="keys" id="keys"></div>
+  <form class="type" id="type" hidden><input id="typed" maxlength="500" aria-label="Type a reply in English" placeholder="Or type a reply in English" autocomplete="off"><button class="btn plain">Send</button></form>
+  <p class="status" id="status" role="status"></p>
+</div></div>
+<dialog id="card" aria-labelledby="cardWord"></dialog>
+<script type="module" src="/js/call.js"></script>
+</body>
+</html>
