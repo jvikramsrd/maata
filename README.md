@@ -6,6 +6,8 @@ You speak English. Your grandmother speaks Telugu. Maata translates between you,
 
 ![The same sentence after seven weekly calls: most of her words are no longer translated](docs/front.png)
 
+**Try it: [maata-s50q.onrender.com](https://maata-s50q.onrender.com)**. The host sleeps when nobody is using it, so the first page can take a minute.
+
 Built for the Sarvam Year-End Hackathon, track: Call Family More.
 
 ## Why

@@ -192,6 +192,15 @@ test('one address cannot flood the server', async () => {
   assert.deepEqual(s, [200, 200, 429]);
 });
 
+test('on Render each visitor has their own limit, and cannot dodge it', async () => {
+  const at = await start({ key: 'k', base, perMinute: 2, env: { RENDER: 'true' } });
+  const from = async (ip, hop) => (await fetch(`${at}/api/gloss`, { method: 'POST', body: '{}',
+    headers: { 'cf-connecting-ip': ip, 'x-forwarded-for': `${hop}, 10.0.0.${hop.length}` } })).status;
+  // The proxy addresses change on every request, and the visitor can invent the first one.
+  assert.deepEqual([await from('1.1.1.1', 'a'), await from('1.1.1.1', 'bb'), await from('1.1.1.1', 'ccc')], [400, 400, 429]);
+  assert.equal(await from('2.2.2.2', 'a'), 400);
+});
+
 test('without a key the site still loads and says why calls are off', async () => {
   const at = await start({});
   assert.equal((await (await fetch(`${at}/api/status`)).json()).live, false);

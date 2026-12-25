@@ -177,7 +177,10 @@ export function createApp({ key, base, daily = 1500, perMinute = 60, env = {}, b
   }
 
   // Behind a host's proxy the last forwarded address is the one it vouches for.
-  const ipOf = (req) => req.headers['x-forwarded-for']?.split(',').at(-1).trim() || req.socket.remoteAddress;
+  // Render has several proxies, so there the last one is Render's own and keeps
+  // changing. Cloudflare stands in front of it and names the visitor itself.
+  const ipOf = (req) => (env.RENDER && req.headers['cf-connecting-ip'])
+    || req.headers['x-forwarded-for']?.split(',').at(-1).trim() || req.socket.remoteAddress;
 
   return http.createServer((req, res) => {
     handle(req, res).catch((e) => {
